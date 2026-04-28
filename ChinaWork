@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monochrome Orders</title>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 50%, #0f0f0f 100%);
+      color: #fff;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container { 
+      max-width: 1200px; 
+      margin: 0 auto; 
+      background: linear-gradient(145deg, #1a1a1a, #0d0d0d);
+      padding: 40px; 
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+
+    h1 { 
+      text-align: center; 
+      margin-bottom: 40px; 
+      font-weight: 300;
+      font-size: 2.5em;
+      letter-spacing: -2px;
+      background: linear-gradient(90deg, #fff, #888);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    #authScreen { 
+      position: fixed; 
+      top: 0; 
+      left: 0; 
+      width: 100%; 
+      height: 100%; 
+      background: linear-gradient(135deg, #0a0a0a, #1a1a1a);
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+      z-index: 1000; 
+    }
+    
+    .login-box { 
+      background: linear-gradient(145deg, #1a1a1a, #0d0d0d);
+      padding: 50px; 
+      border-radius: 20px; 
+      width: 400px; 
+      text-align: center;
+      border: 1px solid #333;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+
+    .login-box h2 {
+      font-weight: 300;
+      margin-bottom: 30px;
+      font-size: 2em;
+      letter-spacing: -1px;
+    }
+
+    .warning { 
+      color: #666; 
+      font-size: 12px;
+      margin: 20px 0; 
+      padding: 10px; 
+      border: 1px solid #333;
+      border-radius: 8px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .login-box input { 
+      width: 100%; 
+      padding: 15px; 
+      margin: 10px 0; 
+      border: 1px solid #333; 
+      border-radius: 10px; 
+      font-size: 15px;
+      background: #0a0a0a;
+      color: #fff;
+      transition: all 0.3s;
+    }
+
+    .login-box input:focus {
+      outline: none;
+      border-color: #666;
+      background: #111;
+    }
+
+    .login-box button { 
+      width: 100%; 
+      padding: 15px; 
+      background: #fff; 
+      color: #000; 
+      border: none; 
+      cursor: pointer; 
+      border-radius: 10px; 
+      font-size: 16px; 
+      font-weight: 600;
+      margin-top: 15px;
+      transition: all 0.3s;
+    }
+
+    .login-box button:hover {
+      background: #ddd;
+      transform: translateY(-2px);
+    }
+
+    .error-msg { 
+      color: #666; 
+      margin-top: 15px; 
+      font-size: 13px; 
+      min-height: 20px; 
+    }
+
+    #appScreen { display: none; }
+
+    .tabs { 
+      display: flex; 
+      gap: 10px; 
+      margin-bottom: 30px; 
+      overflow-x: auto; 
+      padding: 10px 0;
+    }
+
+    .tab { 
+      padding: 12px 24px; 
+      background: linear-gradient(145deg, #1a1a1a, #0d0d0d);
+      cursor: pointer; 
+      border-radius: 10px;
+      border: 1px solid #333;
+      white-space: nowrap; 
+      font-size: 14px;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+    }
+
+    .tab:hover {
+      border-color: #555;
+      transform: translateY(-2px);
+    }
+
+    .tab.active { 
+      background: #fff;
+      color: #000;
+      border-color: #fff;
+      font-weight: 600;
+    }
+
+    .tab-name { flex: 1; }
+
+    .tab-edit {
+      opacity: 0;
+      cursor: pointer;
+      padding: 2px 6px;
+      font-size: 12px;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .tab:hover .tab-edit { opacity: 1; }
+    .tab-edit:hover { background: rgba(0,0,0,0.1); }
+    .tab.active .tab-edit:hover { background: rgba(0,0,0,0.05); }
+
+    .tab-close { 
+      cursor: pointer; 
+      font-size: 16px;
+      opacity: 0.6;
+      transition: opacity 0.2s;
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+
+    .tab-close:hover {
+      opacity: 1;
+      background: rgba(255,0,0,0.1);
+    }
+
+    .tab.active .tab-close:hover {
+      background: rgba(0,0,0,0.1);
+    }
+
+    .controls { 
+      display: flex; 
+      gap: 15px; 
+      align-items: center; 
+      margin-bottom: 30px;
+      flex-wrap: wrap;
+    }
+
+    .controls label { font-size: 14px; color: #888; }
+
+    .controls input[type="number"] { 
+      width: 100px; 
+      padding: 12px; 
+      border: 1px solid #333; 
+      border-radius: 10px;
+      background: #0a0a0a;
+      color: #fff;
+      font-size: 15px;
+    }
+
+    .controls input[type="number"]:focus {
+      outline: none;
+      border-color: #666;
+    }
+
+    table { 
+      width: 100%; 
+      border-collapse: separate;
+      border-spacing: 0;
+      margin-top: 20px;
+      background: linear-gradient(145deg, #1a1a1a, #0d0d0d);
+      border-radius: 15px;
+      overflow: hidden;
+    }
+
+    th, td { 
+      padding: 18px 15px; 
+      text-align: left;
+      border-bottom: 1px solid #222;
+    }
+
+    th { 
+      background: rgba(255,255,255,0.05);
+      font-weight: 600; 
+      color: #888;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    th:first-child { border-top-left-radius: 15px; }
+    th:last-child { border-top-right-radius: 15px; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .photo-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .photo-preview {
+      width: 100px;
+      height: 100px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid #333;
+      background: #0a0a0a;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .photo-preview:hover {
+      border-color: #666;
+      transform: scale(1.05);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+    }
+
+    .photo-preview.error {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #555;
+      font-size: 11px;
+      text-align: center;
+      background: #111;
+      cursor: default;
+    }
+
+    input.field { 
+      width: 100%; 
+      padding: 10px; 
+      border: 1px solid #333; 
+      border-radius: 8px; 
+      background: #0a0a0a;
+      color: #fff;
+      font-size: 13px;
+      transition: all 0.3s;
+    }
+
+    input.field:focus {
+      outline: none;
+      border-color: #666;
+      background: #111;
+    }
+
+    input.field:read-only { 
+      background: #0a0a0a; 
+      color: #666;
+      border-color: #222;
+    }
+
+    .btn { 
+      padding: 12px 24px; 
+      border: none; 
+      border-radius: 10px; 
+      cursor: pointer; 
+      font-size: 14px; 
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .btn-add { background: #fff; color: #000; }
+    .btn-add:hover { background: #ddd; transform: translateY(-2px); }
+    .btn-danger { background: transparent; color: #666; padding: 8px 12px; font-size: 12px; }
+    .btn-danger:hover { background: rgba(255,0,0,0.1); color: #ff4444; }
+    .btn-secondary { background: transparent; color: #888; border: 1px solid #333; }
+    .btn-secondary:hover { border-color: #666; color: #fff; }
+    .btn-confirm { background: #fff; color: #000; }
+    .btn-confirm:hover { background: #ddd; }
+    .btn-cancel { background: transparent; color: #666; border: 1px solid #333; }
+    .btn-cancel:hover { border-color: #666; color: #fff; }
+
+    .totals { 
+      margin-top: 30px; 
+      text-align: right; 
+      font-size: 24px;
+      font-weight: 300;
+      color: #888;
+      padding: 20px;
+      background: linear-gradient(145deg, #1a1a1a, #0d0d0d);
+      border-radius: 15px;
+      border: 1px solid #333;
+    }
+
+    .totals span { color: #fff; font-weight: 600; }
+    .hidden { display: none !important; }
+
+    .color-dots {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+      justify-content: center;
+    }
+
+    .color-dot {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid #333;
+    }
+
+    .photo-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.85);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      cursor: zoom-out;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .photo-modal.active { display: flex; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .photo-modal img {
+      max-width: 90%;
+      max-height: 90%;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+      animation: zoomIn 0.3s ease;
+    }
+
+    @keyframes zoomIn {
+      from { transform: scale(0.8); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 30px;
+      right: 40px;
+      color: #fff;
+      font-size: 36px;
+      cursor: pointer;
+      opacity: 0.7;
+      transition: opacity 0.2s;
+      background: none;
+      border: none;
+    }
+
+    .modal-close:hover { opacity: 1; }
+
+    .custom-modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.7);
+      z-index: 3000;
+      align-items: center;
+      justify-content: center;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .custom-modal-overlay.active { display: flex; }
+
+    .custom-modal {
+      background: linear-gradient(145deg, #1a1a1a, #0d0d0d);
+      border: 1px solid #333;
+      border-radius: 20px;
+      padding: 35px;
+      width: 90%;
+      max-width: 420px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+      animation: modalPop 0.3s ease;
+    }
+
+    @keyframes modalPop {
+      from { transform: scale(0.9) translateY(20px); opacity: 0; }
+      to { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .custom-modal h3 {
+      font-weight: 400;
+      font-size: 1.4em;
+      margin-bottom: 15px;
+      color: #fff;
+      letter-spacing: -0.5px;
+    }
+
+    .custom-modal p {
+      color: #888;
+      font-size: 14px;
+      margin-bottom: 25px;
+      line-height: 1.5;
+    }
+
+    .custom-modal input[type="text"] {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #333;
+      border-radius: 10px;
+      background: #0a0a0a;
+      color: #fff;
+      font-size: 15px;
+      margin-bottom: 25px;
+      transition: all 0.3s;
+    }
+
+    .custom-modal input[type="text"]:focus {
+      outline: none;
+      border-color: #666;
+      background: #111;
+    }
+
+    .custom-modal .modal-buttons {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .custom-modal .modal-buttons .btn {
+      padding: 10px 24px;
+      font-size: 14px;
+    }
+
+    .modal-icon {
+      font-size: 40px;
+      margin-bottom: 15px;
+      display: block;
+      text-align: center;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: linear-gradient(145deg, #1a1a1a, #0d0d0d);
+      border: 1px solid #333;
+      color: #fff;
+      padding: 15px 30px;
+      border-radius: 12px;
+      font-size: 14px;
+      z-index: 4000;
+      opacity: 0;
+      transition: all 0.3s ease;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .sync-status {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: linear-gradient(145deg, #1a1a1a, #0d0d0d);
+      border: 1px solid #333;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 13px;
+      color: #888;
+      z-index: 100;
+    }
+
+    .sync-status.syncing { color: #f39c12; }
+    .sync-status.synced { color: #27ae60; }
+
+    @media (max-width: 768px) {
+      .container { padding: 20px; }
+      h1 { font-size: 1.8em; }
+      .login-box { width: 90%; padding: 30px; }
+      table { font-size: 12px; }
+      th, td { padding: 10px 8px; }
+      .photo-preview { width: 80px; height: 80px; }
+      .modal-close { top: 15px; right: 20px; }
+      .custom-modal { padding: 25px; }
+      .sync-status { top: 10px; right: 10px; padding: 8px 15px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="authScreen">
+    <div class="login-box">
+      <h2>01 — Вход</h2>
+      <div class="warning">МРАЗЯМ ТУТ НЕ МЕСТО</div>
+      <input type="text" id="loginUser" placeholder="Логин" autocomplete="off">
+      <input type="password" id="loginPass" placeholder="Пароль" autocomplete="off">
+      <button type="button" id="loginBtn" onclick="checkLogin()">Войти</button>
+      <div class="error-msg" id="errorMsg"></div>
+      
+      <div class="color-dots">
+        <div class="color-dot" style="background: #000;"></div>
+        <div class="color-dot" style="background: #666;"></div>
+        <div class="color-dot" style="background: #fff;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="appScreen" class="container">
+    <div class="sync-status" id="syncStatus">☁️ Подключение...</div>
+    
+    <h1>01 — Monochrome</h1>
+    
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+      <div class="tabs" id="tabsContainer"></div>
+      <button id="btnNewTable" class="btn btn-add" onclick="showCreateTableModal()">+ Новый</button>
+    </div>
+
+    <div class="controls">
+      <label>Курс ¥/₽:</label>
+      <input type="number" id="rateInput" value="12.50" step="0.01" oninput="debounceSave()">
+      <button class="btn btn-secondary" style="margin-left:auto;" onclick="logout()">Выйти</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:15%">Фото</th>
+          <th style="width:20%">Название</th>
+          <th style="width:20%">Ссылка</th>
+          <th style="width:12%">Цена ¥</th>
+          <th style="width:10%">Кол-во</th>
+          <th style="width:13%">Сумма ₽</th>
+          <th style="width:10%" class="mod-col">Действие</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+
+    <div class="controls" style="margin-top:20px;">
+      <button id="btnAddRow" class="btn btn-add" onclick="addRow()">+ Добавить товар</button>
+      <span style="color:#666; font-size:13px; margin-left:auto;">☁️ Облачная синхронизация</span>
+    </div>
+
+    <div class="totals">
+      Итого: <span id="totalCNY">0.00</span> ¥ &nbsp;|&nbsp; <span id="totalRUB">0.00</span> ₽
+    </div>
+
+    <div class="color-dots">
+      <div class="color-dot" style="background: #000;"></div>
+      <div class="color-dot" style="background: #666;"></div>
+      <div class="color-dot" style="background: #fff;"></div>
+    </div>
+  </div>
+
+  <div class="photo-modal" id="photoModal" onclick="closeModal(event)">
+    <button class="modal-close" onclick="closeModal(event)">×</button>
+    <img id="modalImage" src="" alt="Увеличенное фото">
+  </div>
+
+  <div class="custom-modal-overlay" id="confirmModal">
+    <div class="custom-modal">
+      <span class="modal-icon">⚠️</span>
+      <h3 id="confirmTitle">Подтверждение</h3>
+      <p id="confirmMessage">Вы уверены?</p>
+      <div class="modal-buttons">
+        <button class="btn btn-cancel" onclick="closeConfirmModal()">Отмена</button>
+        <button class="btn btn-confirm" id="confirmBtn" onclick="executeConfirmAction()">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="custom-modal-overlay" id="promptModal">
+    <div class="custom-modal">
+      <h3 id="promptTitle">Ввод</h3>
+      <input type="text" id="promptInput" placeholder="">
+      <div class="modal-buttons">
+        <button class="btn btn-cancel" onclick="closePromptModal()">Отмена</button>
+        <button class="btn btn-confirm" id="promptBtn" onclick="executePromptAction()">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const firebaseConfig = {
+    apiKey: "AIzaSyDcPO6TLp2TFnPhCjNDbBY0z1-RIG9uYjM",
+    authDomain: "chinawork-a2d1e.firebaseapp.com",
+    projectId: "chinawork-a2d1e",
+    storageBucket: "chinawork-a2d1e.firebasestorage.app",
+    messagingSenderId: "446117468402",
+    appId: "1:446117468402:web:95fa0a35e1b402ce4e986b"
+    };
+
+    // Инициализация Firebase
+    let db;
+    try {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+      db.enableNetwork();
+    } catch(e) {
+      console.error("Firebase не настроен:", e);
+    }
+
+    // Пользователи
+    const USERS = {
+      Magomedow2006: { pass: 'Magomedow2006', role: 'admin' },
+      Mamkagalyagg: { pass: 'Mamkagalyagg', role: 'viewer' }
+    };
+
+    let currentRole = null;
+    let currentUserId = null;
+    let currentTableId = null;
+    let tables = [];
+    let unsubscribeTable = null;
+    let saveTimer = null;
+    let confirmCallback = null;
+    let promptCallback = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (sessionStorage.getItem('role')) {
+        currentRole = sessionStorage.getItem('role');
+        enterApp();
+      } else {
+        document.getElementById('authScreen').style.display = 'flex';
+      }
+    });
+
+    document.getElementById('loginUser').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('loginPass').focus(); });
+    document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key==='Enter') checkLogin(); });
+
+    function checkLogin() {
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value.trim();
+      const err = document.getElementById('errorMsg');
+
+      if (USERS[u] && USERS[u].pass === p) {
+        currentRole = USERS[u].role;
+        currentUserId = u;
+        sessionStorage.setItem('role', currentRole);
+        sessionStorage.setItem('userId', currentUserId);
+        enterApp();
+      } else {
+        err.textContent = 'Неверный логин или пароль';
+        document.getElementById('loginPass').value = '';
+        document.getElementById('loginPass').focus();
+      }
+    }
+
+    function enterApp() {
+      document.getElementById('authScreen').style.display = 'none';
+      document.getElementById('appScreen').style.display = 'block';
+      applyRoleUI();
+      loadTables();
+    }
+
+    function logout() {
+      sessionStorage.clear();
+      location.reload();
+    }
+
+    function applyRoleUI() {
+      const isAdmin = currentRole === 'admin';
+      document.getElementById('btnNewTable').style.display = isAdmin ? 'block' : 'none';
+      document.getElementById('btnAddRow').style.display = isAdmin ? 'block' : 'none';
+      document.querySelectorAll('.mod-col').forEach(el => el.style.display = isAdmin ? 'table-cell' : 'none');
+    }
+
+    // === FIREBASE ФУНКЦИИ ===
+    function loadTables() {
+      if (!db) {
+        alert('Firebase не настроен!');
+        return;
+      }
+
+      updateSyncStatus('Подключение...');
+      
+      const tablesRef = db.collection('users').doc(currentUserId).collection('tables');
+      
+      tablesRef.onSnapshot(snapshot => {
+        tables = [];
+        snapshot.forEach(doc => {
+          tables.push({ id: doc.id, ...doc.data() });
+        });
+        
+        if (tables.length === 0) {
+          createTableInDB('Заказ 01');
+        } else {
+          if (!currentTableId || !tables.find(t => t.id === currentTableId)) {
+            switchTable(tables[0].id);
+          } else {
+            renderTabs();
+          }
+        }
+        updateSyncStatus('Синхронизировано');
+      }, error => {
+        console.error('Ошибка загрузки:', error);
+        updateSyncStatus('Ошибка синхронизации');
+      });
+    }
+
+    function createTableInDB(name) {
+      const tableData = {
+        name: name,
+        rate: parseFloat(document.getElementById('rateInput').value) || 12.50,
+        items: [],
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        createdBy: currentUserId
+      };
+
+      const newRef = db.collection('users').doc(currentUserId).collection('tables').doc();
+      newRef.set(tableData).then(() => {
+        switchTable(newRef.id);
+        showToast('Заказ создан');
+      });
+    }
+
+    function deleteTableFromDB(id) {
+      db.collection('users').doc(currentUserId).collection('tables').doc(id).delete().then(() => {
+        showToast('Заказ удалён');
+      });
+    }
+
+    function updateTableInDB() {
+      if (!currentTableId || !db) return;
+      
+      updateSyncStatus('Сохранение...');
+      
+      const table = tables.find(t => t.id === currentTableId);
+      if (!table) return;
+
+      db.collection('users').doc(currentUserId).collection('tables').doc(currentTableId).set({
+        name: table.name,
+        rate: table.rate,
+        items: table.items,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).then(() => {
+        updateSyncStatus('Синхронизировано');
+      }).catch(err => {
+        console.error('Ошибка сохранения:', err);
+        updateSyncStatus('Ошибка сохранения');
+      });
+    }
+
+    function debounceSave() {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        updateTableInDB();
+      }, 500);
+    }
+
+    function updateSyncStatus(status) {
+      const el = document.getElementById('syncStatus');
+      el.textContent = status === 'Синхронизировано' ? '☁️ Синхронизировано' : 
+                       status === 'Сохранение...' ? '☁️ Сохранение...' : 
+                       status === 'Подключение...' ? '☁️ Подключение...' : '⚠️ ' + status;
+      el.className = 'sync-status ' + (status === 'Синхронизировано' ? 'synced' : status === 'Сохранение...' ? 'syncing' : '');
+    }
+
+    // === УПРАВЛЕНИЕ ТАБЛИЦАМИ ===
+    function switchTable(id) {
+      currentTableId = id;
+      renderTabs();
+      renderItems();
+    }
+
+    function showCreateTableModal() {
+      const defaultName = 'Заказ ' + String(tables.length + 1).padStart(2, '0');
+      showPromptModal('Новый заказ', 'Название заказа', defaultName, (name) => {
+        if (!name) return;
+        createTableInDB(name);
+      });
+    }
+
+    function createTable() {
+      showCreateTableModal();
+    }
+
+    function deleteTable(id) {
+      const table = tables.find(t => t.id === id);
+      showConfirmModal('Удалить заказ?', 'Заказ "' + table.name + '" и все товары будут удалены.', () => {
+        deleteTableFromDB(id);
+        if (tables.length > 0) {
+          switchTable(tables[0].id);
+        }
+      });
+    }
+
+    function renameTable(id) {
+      const table = tables.find(t => t.id === id);
+      showPromptModal('Переименовать заказ', 'Новое название', table.name, (newName) => {
+        if (newName && newName !== table.name) {
+          table.name = newName;
+          updateTableInDB();
+          renderTabs();
+          showToast('Заказ переименован');
+        }
+      });
+    }
+
+    function renderTabs() {
+      const container = document.getElementById('tabsContainer');
+      container.innerHTML = '';
+      const isAdmin = currentRole === 'admin';
+      
+      tables.forEach(t => {
+        const div = document.createElement('div');
+        div.className = 'tab ' + (t.id === currentTableId ? 'active' : '');
+        div.innerHTML = `
+          <span class="tab-name" ondblclick="${isAdmin ? `renameTable('${t.id}')` : ''}" style="${isAdmin ? 'cursor:pointer;' : ''}">${t.name}</span>
+          ${isAdmin ? `<span class="tab-edit" onclick="event.stopPropagation(); renameTable('${t.id}')" title="Переименовать">✎</span>` : ''}
+          ${isAdmin ? `<span class="tab-close" onclick="event.stopPropagation(); deleteTable('${t.id}')" title="Удалить">×</span>` : ''}
+        `;
+        div.onclick = () => switchTable(t.id);
+        container.appendChild(div);
+      });
+    }
+
+    // === ТОВАРЫ ===
+    function renderItems() {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+      const table = tables.find(t => t.id === currentTableId);
+      if (!table) return;
+
+      document.getElementById('rateInput').value = table.rate;
+      const isAdmin = currentRole === 'admin';
+
+      if (table.items.length === 0) {
+        addRow();
+      } else {
+        table.items.forEach((item, idx) => {
+          createItemRow(item, idx, isAdmin, table.rate);
+        });
+      }
+      recalcAll();
+    }
+
+    function createItemRow(item, idx, isAdmin, rate) {
+      const tbody = document.getElementById('tableBody');
+      const tr = document.createElement('tr');
+      const sum = (item.price * item.qty * rate).toFixed(2);
+      
+      tr.innerHTML = `
+        <td>
+          <div class="photo-cell">
+            <img src="${item.img || ''}" class="photo-preview" alt="Фото" 
+                 onclick="${item.img ? `openModal('${escapeAttr(item.img)}')` : ''}" 
+                 onerror="this.src=''; this.classList.add('error'); this.alt='Нет фото'; this.onclick=null;">
+            <input class="field photo-url" type="text" value="${escapeHtml(item.img)}" onchange="updateItem(${idx}, 'img', this.value)" ${!isAdmin ? 'readonly' : ''} placeholder="URL фото">
+          </div>
+        </td>
+        <td><input class="field" type="text" value="${escapeHtml(item.name)}" onchange="updateItem(${idx}, 'name', this.value)" ${!isAdmin ? 'readonly' : ''} placeholder="Название"></td>
+        <td><input class="field" type="text" value="${escapeHtml(item.link)}" onchange="updateItem(${idx}, 'link', this.value)" ${!isAdmin ? 'readonly' : ''} placeholder="Ссылка"></td>
+        <td><input class="field" type="number" value="${item.price}" step="0.01" onchange="updateItem(${idx}, 'price', this.value)" ${!isAdmin ? 'readonly' : ''} placeholder="0"></td>
+        <td><input class="field" type="number" value="${item.qty}" min="1" onchange="updateItem(${idx}, 'qty', this.value)" ${!isAdmin ? 'readonly' : ''} placeholder="1"></td>
+        <td style="font-weight:600; color:#888;" class="item-sum">${sum}</td>
+        <td class="mod-col"><button class="btn btn-danger" onclick="showDeleteItemConfirm(${idx})">Удалить</button></td>
+      `;
+      
+      tbody.appendChild(tr);
+    }
+
+    function addRow() {
+      const table = tables.find(t => t.id === currentTableId);
+      if (!table) return;
+      
+      table.items.push({ img: '', name: '', link: '', price: 0, qty: 1 });
+      updateTableInDB();
+      renderItems();
+    }
+
+    function showDeleteItemConfirm(idx) {
+      showConfirmModal('Удалить товар?', 'Товар будет удалён.', () => {
+        const table = tables.find(t => t.id === currentTableId);
+        table.items.splice(idx, 1);
+        updateTableInDB();
+        renderItems();
+        showToast('Товар удалён');
+      });
+    }
+
+    function removeItem(idx) {
+      showDeleteItemConfirm(idx);
+    }
+
+    function updateItem(idx, field, value) {
+      const table = tables.find(t => t.id === currentTableId);
+      if (!table) return;
+      
+      if (field === 'price' || field === 'qty') value = parseFloat(value) || 0;
+      table.items[idx][field] = value;
+      
+      if (field === 'img') {
+        renderItems();
+      }
+      debounceSave();
+    }
+
+    function recalcAll() {
+      const table = tables.find(t => t.id === currentTableId);
+      if (!table) return;
+      
+      table.rate = parseFloat(document.getElementById('rateInput').value) || 12.50;
+      let totalCNY = 0;
+      
+      const rows = document.querySelectorAll('#tableBody tr');
+      rows.forEach((tr, idx) => {
+        const item = table.items[idx];
+        if (item) {
+          const sum = item.price * item.qty;
+          totalCNY += sum;
+          const sumCell = tr.querySelector('.item-sum');
+          if (sumCell) sumCell.textContent = (sum * table.rate).toFixed(2);
+        }
+      });
+
+      document.getElementById('totalCNY').textContent = totalCNY.toFixed(2);
+      document.getElementById('totalRUB').textContent = (totalCNY * table.rate).toFixed(2);
+    }
+
+    // === МОДАЛЬНЫЕ ОКНА ===
+    function showConfirmModal(title, message, callback) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = callback;
+      document.getElementById('confirmModal').classList.add('active');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.remove('active');
+      confirmCallback = null;
+    }
+
+    function executeConfirmAction() {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    }
+
+    function showPromptModal(title, placeholder, defaultVal, callback) {
+      document.getElementById('promptTitle').textContent = title;
+      const input = document.getElementById('promptInput');
+      input.placeholder = placeholder || '';
+      input.value = defaultVal || '';
+      promptCallback = callback;
+      document.getElementById('promptModal').classList.add('active');
+      setTimeout(() => input.focus(), 100);
+    }
+
+    function closePromptModal() {
+      document.getElementById('promptModal').classList.remove('active');
+      promptCallback = null;
+    }
+
+    function executePromptAction() {
+      const value = document.getElementById('promptInput').value.trim();
+      if (promptCallback) promptCallback(value);
+      closePromptModal();
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closePhotoModal();
+        closeConfirmModal();
+        closePromptModal();
+      }
+    });
+
+    document.getElementById('confirmModal').addEventListener('click', e => {
+      if (e.target === e.currentTarget) closeConfirmModal();
+    });
+    document.getElementById('promptModal').addEventListener('click', e => {
+      if (e.target === e.currentTarget) closePromptModal();
+    });
+
+    document.getElementById('promptInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') executePromptAction();
+    });
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    // === ФОТО ===
+    function openModal(imgUrl) {
+      if (!imgUrl) return;
+      const modal = document.getElementById('photoModal');
+      const modalImg = document.getElementById('modalImage');
+      modalImg.src = imgUrl;
+      modal.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal(e) {
+      if (e) e.stopPropagation();
+      closePhotoModal();
+    }
+
+    function closePhotoModal() {
+      const modal = document.getElementById('photoModal');
+      modal.classList.remove('active');
+      document.body.style.overflow = '';
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    function escapeAttr(text) {
+      if (!text) return '';
+      return text.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
